@@ -1,0 +1,53 @@
+# Quantum Secure System - Master Configuration
+
+experiment:
+  name: "Quantum-Resistant Secure Communication Benchmark"
+  version: "1.0"
+  runs: 100
+
+algorithms:
+  pqc:
+    kem:
+      - "Kyber512"
+      - "Kyber768"
+      - "NTRU-HPS-2048-509"
+    signature:
+      - "Dilithium3"
+      - "Falcon-512"
+  classical:
+    - "RSA2048"
+    - "ECCP256"
+  symmetric:
+    - "AES256"
+
+message_sizes:
+  - 1024
+  - 10240
+  - 102400
+  - 1048576
+
+security_ratings:
+  Kyber512: "PROTECTED"
+  Kyber768: "PROTECTED"
+  NTRU-HPS-2048-509: "PROTECTED"
+  Dilithium3: "PROTECTED"
+  Falcon-512: "PROTECTED"
+  RSA2048: "VULNERABLE"
+  ECCP256: "VULNERABLE"
+
+paths:
+  raw_data: "data/raw"
+  processed_data: "data/processed"
+  graphs: "data/final_graphs"
+  reports: "reports"
+
+graph:
+  dpi: 300
+  format: "png"
+  style: "seaborn-v0_8-whitegrid"
+
+communication:
+  host: "127.0.0.1"
+  port: 65432
+  default_algorithm: "Kyber512"
+  default_signature: "Dilithium3"

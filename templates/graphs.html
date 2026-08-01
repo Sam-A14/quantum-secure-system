@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Graphs — Quantum Secure System{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>📈 Performance Graphs</h1>
+  <p>Visual analysis of all benchmark results — click any graph to enlarge</p>
+</div>
+<div class="card mb-2">
+  <div class="flex-center justify-between">
+    <div class="section-title" style="border:none;margin:0;padding:0;">🖼️ Graph Gallery</div>
+    <div class="flex gap-1">
+      <button class="btn btn-green" id="regenBtn" onclick="regenerateGraphs()">🔄 Regenerate All Graphs</button>
+      <button class="btn btn-ghost" onclick="loadGraphs()">↺ Refresh</button>
+    </div>
+  </div>
+  <div id="regenStatus" class="alert alert-info mt-2" style="display:none;"></div>
+</div>
+<div id="graphGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:1.2rem;"></div>
+<div class="modal-overlay" id="lightbox" onclick="closeLightbox()">
+  <div class="modal-box" onclick="event.stopPropagation()" style="max-width:92vw;">
+    <div class="flex-center justify-between mb-2">
+      <span id="lightboxTitle" style="font-weight:600;color:var(--text-primary);"></span>
+      <button class="btn btn-ghost" style="padding:0.3rem 0.8rem;" onclick="closeLightbox()">X Close</button>
+    </div>
+    <img id="lightboxImg" src="" alt="Graph" style="max-width:100%;border-radius:8px;" />
+  </div>
+</div>
+<script>
+var GRAPHS = [
+  { file: "keygen_trend.png",        label: "Key Generation Trend" },
+  { file: "latency_comparison.png",  label: "Latency Comparison" },
+  { file: "memory_comparison.png",   label: "Memory Usage Comparison" },
+  { file: "keysize_comparison.png",  label: "Key Sizes Comparison" },
+  { file: "heatmap_performance.png", label: "Performance Heatmap" },
+  { file: "security_distribution.png", label: "Security Distribution" },
+  { file: "overhead_distribution.png", label: "Overhead Distribution" },
+  { file: "throughput_graph.png",    label: "Throughput Analysis" }
+];
+
+function loadGraphs() {
+  var grid = document.getElementById("graphGrid");
+  var ts = Date.now();
+  grid.innerHTML = "";
+  for (var i = 0; i < GRAPHS.length; i++) {
+    var g = GRAPHS[i];
+    var src = "/graphs/image/" + g.file;
+    var card = document.createElement("div");
+    card.className = "card";
+    var title = document.createElement("div");
+    title.style.cssText = "font-size:1rem;font-weight:600;color:var(--text-primary);margin-bottom:0.75rem;";
+    title.textContent = g.label;
+    var img = document.createElement("img");
+    img.src = src + "?t=" + ts;
+    img.alt = g.label;
+    img.style.cssText = "width:100%;height:240px;object-fit:contain;background:#fff;border-radius:8px;cursor:pointer;border:1px solid var(--border);display:block;";
+    (function(imgEl, gItem) {
+      imgEl.onclick = function() { openLightbox(imgEl.src, gItem.label); };
+      imgEl.onerror = function() {
+        var err = document.createElement("div");
+        err.style.cssText = "padding:2rem;color:var(--text-muted);text-align:center;border:1px dashed var(--border);border-radius:8px;";
+        err.textContent = "Graph not found: " + gItem.file;
+        imgEl.parentNode.replaceChild(err, imgEl);
+      };
+    })(img, g);
+    var dl = document.createElement("a");
+    dl.href = src;
+    dl.download = g.file;
+    dl.className = "btn btn-ghost";
+    dl.style.cssText = "font-size:0.82rem;padding:0.35rem 0.9rem;margin-top:0.75rem;";
+    dl.textContent = "⬇ Download PNG";
+    card.appendChild(title);
+    card.appendChild(img);
+    card.appendChild(dl);
+    grid.appendChild(card);
+  }
+}
+
+function openLightbox(src, title) {
+  document.getElementById("lightboxImg").src = src;
+  document.getElementById("lightboxTitle").textContent = title;
+  document.getElementById("lightbox").classList.add("open");
+}
+function closeLightbox() {
+  document.getElementById("lightbox").classList.remove("open");
+}
+
+function regenerateGraphs() {
+  var btn = document.getElementById("regenBtn");
+  var status = document.getElementById("regenStatus");
+  btn.disabled = true;
+  btn.textContent = "Regenerating...";
+  status.style.display = "";
+  status.className = "alert alert-info mt-2";
+  status.textContent = "Regenerating all graphs...";
+  fetch("/api/graphs/regenerate", { method: "POST" })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      btn.disabled = false;
+      btn.textContent = "🔄 Regenerate All Graphs";
+      if (data.success) {
+        status.className = "alert alert-success mt-2";
+        status.textContent = "All graphs regenerated!";
+        setTimeout(loadGraphs, 500);
+      } else {
+        status.className = "alert alert-error mt-2";
+        status.textContent = "Error: " + data.error;
+      }
+    })
+    .catch(function(e) {
+      btn.disabled = false;
+      btn.textContent = "🔄 Regenerate All Graphs";
+      status.className = "alert alert-error mt-2";
+      status.textContent = "Error: " + e.message;
+    });
+}
+
+document.addEventListener("keydown", function(e) { if (e.key === "Escape") closeLightbox(); });
+window.addEventListener("load", loadGraphs);
+</script>
+{% endblock %}

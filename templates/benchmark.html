@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Benchmark — Quantum Secure System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>⚡ Benchmark Suite</h1>
+  <p>Run live performance benchmarks across all algorithms and compare results side by side</p>
+</div>
+
+<!-- Run Controls -->
+<div class="card mb-2">
+  <div class="flex-center justify-between mb-2">
+    <div class="section-title" style="border:none; margin:0; padding:0;">🚀 Run Full Benchmark</div>
+    <div class="flex gap-1">
+      <button class="btn btn-green" id="runBtn" onclick="startBenchmark()">▶ Run Benchmark</button>
+      <button class="btn btn-ghost" onclick="loadExistingResults(); console.log('Load clicked');">📂 Load Last Results</button>
+    </div>
+  </div>
+
+  <div id="progressSection" style="display:none;">
+    <div class="flex-center justify-between mb-1">
+      <span id="progressLabel" class="text-muted" style="font-size:0.9rem;">Starting...</span>
+      <span id="progressPct" class="text-green" style="font-weight:700;">0%</span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+  </div>
+
+  <div id="benchmarkStatus" class="alert alert-info" style="display:none;"></div>
+</div>
+
+<!-- Results Table -->
+<div class="card mb-2" id="resultsCard" style="display:none;">
+  <div class="flex-center justify-between mb-2">
+    <div class="section-title" style="border:none; margin:0; padding:0;">📊 Results</div>
+    <div style="font-size:0.8rem; color:var(--text-muted);">
+      <span class="badge badge-green">PROTECTED</span> = Quantum Safe &nbsp;
+      <span class="badge badge-red">VULNERABLE</span> = Classical Only
+    </div>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" id="resultsTable">
+      <thead>
+        <tr>
+          <th>Algorithm</th>
+          <th>Type</th>
+          <th>Key Gen (ms)</th>
+          <th>Encap/Sign (ms)</th>
+          <th>Decap/Verify (ms)</th>
+          <th>Memory (KB)</th>
+          <th>Public Key (B)</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Comparison Mode -->
+<div class="card">
+  <div class="section-title">🔍 Algorithm Comparison Mode</div>
+  <p class="text-muted mb-2" style="font-size:0.85rem;">
+    Select any two algorithms to compare their metrics side by side.
+    Run the benchmark first to enable all options.
+  </p>
+
+  <div class="grid-2 mb-2" style="gap:1rem;">
+    <div class="form-group" style="margin:0;">
+      <label class="form-label">Algorithm A</label>
+      <select id="compareAlgo1">
+        <option value="Kyber512">CRYSTALS-Kyber 512</option>
+        <option value="Kyber768" selected>CRYSTALS-Kyber 768</option>
+        <option value="ML-KEM-512">ML-KEM-512</option>
+        <option value="Dilithium3">CRYSTALS-Dilithium3</option>
+        <option value="Falcon-512">Falcon-512</option>
+        <option value="RSA2048">RSA-2048</option>
+        <option value="ECCP256">ECC P-256</option>
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label class="form-label">Algorithm B</label>
+      <select id="compareAlgo2">
+        <option value="Kyber512">CRYSTALS-Kyber 512</option>
+        <option value="Kyber768">CRYSTALS-Kyber 768</option>
+        <option value="ML-KEM-512">ML-KEM-512</option>
+        <option value="Dilithium3">CRYSTALS-Dilithium3</option>
+        <option value="Falcon-512">Falcon-512</option>
+        <option value="RSA2048" selected>RSA-2048</option>
+        <option value="ECCP256">ECC P-256</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn btn-blue" onclick="runComparison()">⚡ Compare</button>
+
+  <div id="compareResult" style="display:none; margin-top:1.5rem;">
+    <table class="data-table" id="compareTable">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th id="compareHead1">Algorithm A</th>
+          <th id="compareHead2">Algorithm B</th>
+          <th>Winner</th>
+        </tr>
+      </thead>
+      <tbody id="compareBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let pollInterval = null;
+
+function startBenchmark() {
+  document.getElementById("runBtn").disabled = true;
+  document.getElementById("progressSection").style.display = "";
+  document.getElementById("benchmarkStatus").style.display = "";
+  document.getElementById("benchmarkStatus").className = "alert alert-info";
+  document.getElementById("benchmarkStatus").textContent = "Benchmark started — this takes 2-3 minutes...";
+  document.getElementById("resultsCard").style.display = "none";
+
+  fetch("/api/benchmark/start", { method: "POST" })
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) {
+        showBenchError(data.error); return;
+      }
+      pollInterval = setInterval(pollProgress, 1500);
+    })
+    .catch(e => showBenchError(e.message));
+}
+
+function pollProgress() {
+  fetch("/api/benchmark/progress")
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById("progressBar").style.width   = data.percent + "%";
+      document.getElementById("progressPct").textContent   = data.percent + "%";
+      document.getElementById("progressLabel").textContent = data.current;
+
+      if (data.error) {
+        clearInterval(pollInterval);
+        showBenchError(data.error);
+        document.getElementById("runBtn").disabled = false;
+        return;
+      }
+
+      if (!data.running && data.results === "complete") {
+        clearInterval(pollInterval);
+        document.getElementById("benchmarkStatus").className     = "alert alert-success";
+        document.getElementById("benchmarkStatus").textContent   = "✅ Benchmark complete!";
+        document.getElementById("runBtn").disabled = false;
+        loadExistingResults();
+      }
+    });
+}
+
+function showBenchError(msg) {
+  clearInterval(pollInterval);
+  const el = document.getElementById("benchmarkStatus");
+  el.className   = "alert alert-error";
+  el.textContent = "Error: " + msg;
+  el.style.display = "";
+}
+
+function loadExistingResults() {
+  fetch("/api/benchmark/results")
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (!data.success) {
+        const el = document.getElementById("benchmarkStatus");
+        el.style.display = ""; el.className = "alert alert-error";
+        el.textContent = "Could not load results: " + data.error;
+        return;
+      }
+      renderTable(data.rows);
+      document.getElementById("resultsCard").style.display = "";
+      document.getElementById("benchmarkStatus").style.display = "";
+      document.getElementById("benchmarkStatus").className = "alert alert-success";
+      document.getElementById("benchmarkStatus").textContent = "Loaded " + data.rows.length + " results from last benchmark.";
+    })
+    .catch(function(e) {
+      const el = document.getElementById("benchmarkStatus");
+      el.style.display = ""; el.className = "alert alert-error";
+      el.textContent = "Network error: " + e.message;
+    });
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById("resultsBody");
+  tbody.innerHTML = rows.map(r => {
+    const safe  = r.quantum_safe === "PROTECTED";
+    const badge = safe
+      ? '<span class="badge badge-green">PROTECTED</span>'
+      : '<span class="badge badge-red">VULNERABLE</span>';
+    return `<tr>
+      <td><strong>${r.algorithm}</strong></td>
+      <td><span class="badge badge-blue">${r.type || "—"}</span></td>
+      <td class="text-green font-mono">${parseFloat(r.keygen_ms).toFixed(4)}</td>
+      <td class="font-mono">${parseFloat(r.encap_ms).toFixed(4)}</td>
+      <td class="font-mono">${parseFloat(r.decap_ms).toFixed(4)}</td>
+      <td class="font-mono">${parseFloat(r.peak_memory_kb).toFixed(1)}</td>
+      <td class="font-mono">${r.public_key_bytes}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("resultsCard").style.display = "";
+}
+
+function runComparison() {
+  const algo1 = document.getElementById("compareAlgo1").value;
+  const algo2 = document.getElementById("compareAlgo2").value;
+
+  fetch("/api/compare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ algo1, algo2 })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (!data.success) { alert("Error: " + data.error); return; }
+    renderComparison(data.algo1, data.algo2);
+  })
+  .catch(e => alert("Error: " + e.message));
+}
+
+function renderComparison(a, b) {
+  document.getElementById("compareHead1").textContent = a.algorithm;
+  document.getElementById("compareHead2").textContent = b.algorithm;
+
+  const metrics = [
+    { label: "Key Generation (ms)", key: "keygen_ms",        lowerBetter: true  },
+    { label: "Encap / Sign (ms)",   key: "encap_ms",         lowerBetter: true  },
+    { label: "Decap / Verify (ms)", key: "decap_ms",         lowerBetter: true  },
+    { label: "Memory (KB)",         key: "peak_memory_kb",   lowerBetter: true  },
+    { label: "Public Key (bytes)",  key: "public_key_bytes", lowerBetter: true  },
+    { label: "Quantum Safe",        key: "quantum_safe",     lowerBetter: false },
+  ];
+
+  const tbody = document.getElementById("compareBody");
+  tbody.innerHTML = metrics.map(m => {
+    const va = a[m.key];
+    const vb = b[m.key];
+
+    if (m.key === "quantum_safe") {
+      const winA = va === "PROTECTED";
+      const winB = vb === "PROTECTED";
+      const badgeA = winA ? '<span class="badge badge-green">PROTECTED</span>' : '<span class="badge badge-red">VULNERABLE</span>';
+      const badgeB = winB ? '<span class="badge badge-green">PROTECTED</span>' : '<span class="badge badge-red">VULNERABLE</span>';
+      const winner = winA && !winB ? a.algorithm : winB && !winA ? b.algorithm : "Tie";
+      return `<tr><td>${m.label}</td><td>${badgeA}</td><td>${badgeB}</td><td><strong class="text-green">${winner}</strong></td></tr>`;
+    }
+
+    const fa = parseFloat(va), fb = parseFloat(vb);
+    const aWins = m.lowerBetter ? fa <= fb : fa >= fb;
+    const winner = fa === fb ? "Tie" : aWins ? a.algorithm : b.algorithm;
+    const styleA = aWins  ? "color:var(--accent-green); font-weight:700;" : "";
+    const styleB = !aWins ? "color:var(--accent-green); font-weight:700;" : "";
+    return `<tr>
+      <td>${m.label}</td>
+      <td class="font-mono" style="${styleA}">${fa.toFixed(4)}</td>
+      <td class="font-mono" style="${styleB}">${fb.toFixed(4)}</td>
+      <td><strong class="text-green">${winner}</strong></td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("compareResult").style.display = "";
+}
+
+// Auto-load last results on page load
+window.addEventListener("load", loadExistingResults);
+</script>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Quantum Secure System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>📊 System Dashboard</h1>
+  <p>Overview of your quantum-resistant secure communication system</p>
+</div>
+
+<!-- Stat Cards -->
+<div class="grid-4 mb-3">
+  <div class="card">
+    <div class="card-title">Total Algorithms</div>
+    <div class="card-value text-blue">{{ stats.total_algos }}</div>
+    <div class="card-sub">Implemented & benchmarked</div>
+  </div>
+  <div class="card">
+    <div class="card-title">PQC Algorithms</div>
+    <div class="card-value text-green">{{ stats.pqc_count }}</div>
+    <div class="card-sub">Quantum-safe <span class="badge badge-green">PROTECTED</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Classical Algorithms</div>
+    <div class="card-value text-red">{{ stats.classical_count }}</div>
+    <div class="card-sub">Baseline only <span class="badge badge-red">VULNERABLE</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Last Benchmark</div>
+    <div class="card-value" style="font-size:1.1rem; padding-top:0.4rem;">{{ stats.last_benchmark }}</div>
+    <div class="card-sub">Timestamp</div>
+  </div>
+</div>
+
+<!-- Speed Comparison -->
+<div class="grid-2 mb-3">
+  <div class="card">
+    <div class="section-title">⚡ Speed Advantage — Kyber vs RSA</div>
+    <div class="grid-3" style="text-align:center; margin-top:1rem;">
+      <div>
+        <div class="card-title">CRYSTALS-Kyber</div>
+        <div class="card-value text-green">{{ stats.kyber_speed }}</div>
+        <div class="card-sub">Key Generation</div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:center;">
+        <div style="font-size:2rem; color:var(--accent-yellow);">{{ stats.speedup }}</div>
+      </div>
+      <div>
+        <div class="card-title">RSA-2048</div>
+        <div class="card-value text-red">{{ stats.rsa_speed }}</div>
+        <div class="card-sub">Key Generation</div>
+      </div>
+    </div>
+    <div class="mt-2" style="color:var(--text-muted);font-size:0.85rem;">
+      Kyber is dramatically faster for key generation, with minimal overhead for hybrid encryption.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">🗺️ Quick Navigation</div>
+    <div style="display:flex; flex-direction:column; gap:0.75rem; margin-top:0.5rem;">
+      <a href="/demo"      class="btn btn-green  w-100">🔐 Run Live Encryption Demo</a>
+      <a href="/benchmark" class="btn btn-blue   w-100">⚡ Run Full Benchmark</a>
+      <a href="/graphs"    class="btn btn-yellow w-100">📈 View & Edit Graphs</a>
+      <a href="/report"    class="btn btn-ghost  w-100">📄 Generate PDF Report</a>
+    </div>
+  </div>
+</div>
+
+<!-- Algorithm Table -->
+<div class="card">
+  <div class="section-title">🔑 Implemented Algorithms</div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Algorithm</th>
+        <th>Type</th>
+        <th>Category</th>
+        <th>Status</th>
+        <th>Use Case</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>CRYSTALS-Kyber 512</td><td>KEM</td><td>Lattice-based</td><td><span class="badge badge-green">PROTECTED</span></td><td>Key Exchange</td></tr>
+      <tr><td>CRYSTALS-Kyber 768</td><td>KEM</td><td>Lattice-based</td><td><span class="badge badge-green">PROTECTED</span></td><td>Key Exchange</td></tr>
+      <tr><td>ML-KEM-512</td><td>KEM</td><td>NIST Standard</td><td><span class="badge badge-green">PROTECTED</span></td><td>Key Exchange</td></tr>
+      <tr><td>CRYSTALS-Dilithium3</td><td>Signature</td><td>Lattice-based</td><td><span class="badge badge-green">PROTECTED</span></td><td>Authentication</td></tr>
+      <tr><td>Falcon-512</td><td>Signature</td><td>NTRU Lattice</td><td><span class="badge badge-green">PROTECTED</span></td><td>Authentication</td></tr>
+      <tr><td>Classic McEliece</td><td>KEM</td><td>Code-based</td><td><span class="badge badge-green">PROTECTED</span></td><td>Key Exchange</td></tr>
+      <tr><td>RSA-2048</td><td>Classical</td><td>Factoring</td><td><span class="badge badge-red">VULNERABLE</span></td><td>Baseline only</td></tr>
+      <tr><td>ECC P-256</td><td>Classical</td><td>Elliptic Curve</td><td><span class="badge badge-red">VULNERABLE</span></td><td>Baseline only</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

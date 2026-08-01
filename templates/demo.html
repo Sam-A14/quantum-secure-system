@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Live Demo — Quantum Secure System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>🔐 Live Encryption Demo</h1>
+  <p>Encrypt and decrypt messages using real post-quantum cryptography — running live on your machine</p>
+</div>
+
+<div class="grid-2">
+
+  <!-- LEFT: Controls -->
+  <div style="display:flex; flex-direction:column; gap:1rem;">
+
+    <!-- Message Input -->
+    <div class="card">
+      <div class="section-title">✉️ Message</div>
+      <div class="form-group">
+        <label class="form-label">Type your message</label>
+        <textarea id="messageInput" placeholder="Enter any message to encrypt...">This message is quantum secure!</textarea>
+      </div>
+
+      <!-- Algorithm selectors -->
+      <div class="grid-2" style="gap:0.8rem;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">🔑 KEM Algorithm</label>
+          <select id="kemAlgo">
+            <option value="Kyber512">CRYSTALS-Kyber 512</option>
+            <option value="Kyber768" selected>CRYSTALS-Kyber 768</option>
+            <option value="ML-KEM-512">ML-KEM-512 (NIST)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">✍️ Signature Algorithm</label>
+          <select id="sigAlgo">
+            <option value="Dilithium3" selected>CRYSTALS-Dilithium3</option>
+            <option value="Falcon-512">Falcon-512</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex gap-1 mt-2">
+        <button class="btn btn-green w-100" id="encryptBtn" onclick="runEncrypt()">
+          🔒 Encrypt Message
+        </button>
+        <button class="btn btn-ghost" onclick="clearAll()">✕ Clear</button>
+      </div>
+    </div>
+
+    <!-- Timing Results -->
+    <div class="card" id="timingCard" style="display:none;">
+      <div class="section-title">⏱️ Performance Timings</div>
+      <div class="timing-row" id="timingRow"></div>
+    </div>
+
+    <!-- Decrypt Panel -->
+    <div class="card" id="decryptCard" style="display:none;">
+      <div class="section-title">🔓 Decrypt</div>
+      <p class="text-muted mb-2" style="font-size:0.85rem;">
+        Session keys are stored from the encryption step. Click to decrypt and verify signature.
+      </p>
+      <button class="btn btn-blue w-100" id="decryptBtn" onclick="runDecrypt()">
+        🔓 Decrypt & Verify Signature
+      </button>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Output -->
+  <div style="display:flex; flex-direction:column; gap:1rem;">
+
+    <!-- Status -->
+    <div class="card" id="statusCard">
+      <div class="section-title">📡 Status</div>
+      <div id="statusMsg" class="alert alert-info">
+        Ready — choose algorithm and click Encrypt.
+      </div>
+    </div>
+
+    <!-- Ciphertext -->
+    <div class="card" id="ciphertextCard" style="display:none;">
+      <div class="section-title">🔒 Encrypted Output</div>
+      <div style="display:flex; flex-direction:column; gap:0.8rem;">
+
+        <div>
+          <div class="card-title">KEM Algorithm</div>
+          <span class="badge badge-green" id="outKemAlgo"></span>
+          &nbsp;
+          <span class="badge badge-blue"  id="outSigAlgo"></span>
+        </div>
+
+        <div>
+          <div class="card-title">Ciphertext (first 64 hex chars)</div>
+          <div class="mono-box" id="outCiphertext"></div>
+        </div>
+
+        <div class="grid-2" style="gap:0.8rem;">
+          <div>
+            <div class="card-title">Ciphertext Length</div>
+            <div class="card-value text-blue" id="outCiphertextLen" style="font-size:1.4rem;"></div>
+            <div class="card-sub">bytes</div>
+          </div>
+          <div>
+            <div class="card-title">Signature Length</div>
+            <div class="card-value text-yellow" id="outSigLen" style="font-size:1.4rem;"></div>
+            <div class="card-sub">bytes</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card-title">Signature Preview</div>
+          <div class="mono-box" id="outSignature"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Decryption Result -->
+    <div class="card" id="decryptResult" style="display:none;">
+      <div class="section-title">✅ Decryption Result</div>
+      <div id="decryptStatus" class="alert"></div>
+      <div id="decryptedText" class="mono-box mt-2" style="color:var(--text-primary);"></div>
+      <div class="timing-row" id="decryptTimingRow"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal overlay (fullscreen) -->
+<div class="modal-overlay" id="loadingOverlay">
+  <div class="modal-box" style="text-align:center; min-width:260px;">
+    <div class="spinner" style="width:36px;height:36px;margin:0 auto 1rem;"></div>
+    <div id="loadingMsg" style="color:var(--text-primary);font-size:1rem;">Processing...</div>
+  </div>
+</div>
+
+<script>
+// Session packet stored after encrypt — used for decrypt
+let sessionPacket = null;
+
+function setStatus(msg, type="info") {
+  const el = document.getElementById("statusMsg");
+  el.className = `alert alert-${type}`;
+  el.textContent = msg;
+}
+
+function showLoading(msg) {
+  document.getElementById("loadingMsg").textContent = msg;
+  document.getElementById("loadingOverlay").classList.add("open");
+}
+
+function hideLoading() {
+  document.getElementById("loadingOverlay").classList.remove("open");
+}
+
+function clearAll() {
+  document.getElementById("messageInput").value = "";
+  document.getElementById("ciphertextCard").style.display = "none";
+  document.getElementById("timingCard").style.display    = "none";
+  document.getElementById("decryptCard").style.display   = "none";
+  document.getElementById("decryptResult").style.display = "none";
+  setStatus("Ready — choose algorithm and click Encrypt.", "info");
+  sessionPacket = null;
+}
+
+async function runEncrypt() {
+  const message = document.getElementById("messageInput").value.trim();
+  if (!message) { setStatus("Please enter a message.", "error"); return; }
+
+  const kemAlgo = document.getElementById("kemAlgo").value;
+  const sigAlgo = document.getElementById("sigAlgo").value;
+
+  showLoading(`Encrypting with ${kemAlgo} + ${sigAlgo}...`);
+  setStatus("Running encryption pipeline...", "info");
+
+  try {
+    const resp = await fetch("/api/encrypt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, kem_algorithm: kemAlgo, sig_algorithm: sigAlgo })
+    });
+    const data = await resp.json();
+    hideLoading();
+
+    if (!data.success) {
+      setStatus("Error: " + data.error, "error");
+      return;
+    }
+
+    // Store session for decrypt
+    sessionPacket = {
+      ciphertext_hex: data.ciphertext_full,
+      iv_hex:         data.iv_hex,
+      kem_ct_hex:     data.kem_ct_hex,
+      secret_key_hex: data.secret_key_hex,
+      signature_hex:  data.signature_full,
+      sig_pub_hex:    data.sig_pub_hex,
+      sig_sec_hex:    data.sig_sec_hex,
+      kem_algorithm:  kemAlgo,
+      sig_algorithm:  sigAlgo,
+      full_data:      data
+    };
+
+    // Show output
+    document.getElementById("outKemAlgo").textContent     = kemAlgo;
+    document.getElementById("outSigAlgo").textContent     = sigAlgo;
+    document.getElementById("outCiphertext").textContent  = data.ciphertext_preview;
+    document.getElementById("outCiphertextLen").textContent = data.ciphertext_length;
+    document.getElementById("outSigLen").textContent      = data.signature_length;
+    document.getElementById("outSignature").textContent   = data.signature_preview;
+    document.getElementById("ciphertextCard").style.display = "";
+    document.getElementById("decryptCard").style.display    = "";
+
+    // Timings
+    const t = data.timings;
+    const chips = [
+      { label: "Key Gen",   value: t.keygen_ms      + " ms" },
+      { label: "Encap",     value: t.encap_ms       + " ms" },
+      { label: "AES Enc",   value: t.aes_encrypt_ms + " ms" },
+      { label: "Sign",      value: t.sign_ms        + " ms" },
+      { label: "Total",     value: t.total_ms       + " ms" },
+    ];
+    document.getElementById("timingRow").innerHTML = chips.map(c =>
+      `<div class="timing-chip"><span class="label">${c.label}</span><span class="value">${c.value}</span></div>`
+    ).join("");
+    document.getElementById("timingCard").style.display = "";
+
+    setStatus(`✅ Encrypted successfully using ${kemAlgo} + ${sigAlgo} in ${t.total_ms} ms`, "success");
+
+  } catch(e) {
+    hideLoading();
+    setStatus("Network error: " + e.message, "error");
+  }
+}
+
+async function runDecrypt() {
+  if (!sessionPacket) { setStatus("No encrypted session found. Encrypt first.", "error"); return; }
+
+  showLoading("Decapsulating key and decrypting...");
+
+  try {
+    const resp = await fetch("/api/decrypt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sessionPacket)
+    });
+    const data = await resp.json();
+    hideLoading();
+
+    const resultCard = document.getElementById("decryptResult");
+    const statusDiv  = document.getElementById("decryptStatus");
+    const textDiv    = document.getElementById("decryptedText");
+
+    resultCard.style.display = "";
+
+    if (!data.success) {
+      statusDiv.className   = "alert alert-error";
+      statusDiv.textContent = "Decryption failed: " + data.error;
+      return;
+    }
+
+    const valid = data.signature_valid;
+    statusDiv.className   = `alert alert-${valid ? "success" : "error"}`;
+    statusDiv.textContent = valid
+      ? "✅ Signature verified — message is authentic and unmodified"
+      : "⚠️ Signature invalid — message may have been tampered";
+
+    textDiv.textContent = "Decrypted: " + data.plaintext;
+
+    if (data.timings) {
+      const t = data.timings;
+      const chips = Object.entries(t).map(([k,v]) =>
+        `<div class="timing-chip"><span class="label">${k}</span><span class="value">${parseFloat(v).toFixed(4)} ms</span></div>`
+      ).join("");
+      document.getElementById("decryptTimingRow").innerHTML = chips;
+    }
+
+    setStatus("🔓 Decryption complete — signature " + (valid ? "VALID ✅" : "INVALID ⚠️"), valid ? "success" : "error");
+
+  } catch(e) {
+    hideLoading();
+    setStatus("Network error: " + e.message, "error");
+  }
+}
+</script>
+{% endblock %}

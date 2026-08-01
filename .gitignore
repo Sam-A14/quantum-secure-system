@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+.DS_Store
+data/raw/*.json
+data/processed/*.json
+reports/*.pdf
+.env
+*.log
+node_modules/

@@ -1,0 +1,5 @@
+algorithm,message_size_kb,throughput_mbps,avg_time_ms
+AES-256,1.0,2.29,0.4269
+AES-256,10.0,53.21,0.1835
+AES-256,100.0,54.56,1.7898
+AES-256,1024.0,47.3,21.1418

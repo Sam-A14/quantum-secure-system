@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Report — Quantum Secure System{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>📄 PDF Report</h1>
+  <p>Generate, preview, and download the full quantum-secure system analysis report</p>
+</div>
+
+<div class="grid-2">
+
+  <!-- LEFT: Controls -->
+  <div style="display:flex; flex-direction:column; gap:1rem;">
+
+    <div class="card">
+      <div class="section-title">⚙️ Report Options</div>
+      <div class="form-group">
+        <label class="form-label">Report Title</label>
+        <input type="text" id="reportTitle" value="Quantum-Secure Communication System — Performance Analysis" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Author</label>
+        <input type="text" id="reportAuthor" value="Quantum Security Research Team" />
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">Sections to Include</label>
+        <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.4rem;">
+          <label style="display:flex; align-items:center; gap:8px; color:var(--text-primary); font-size:0.9rem; cursor:pointer;">
+            <input type="checkbox" id="sec_executive"  checked /> Executive Summary
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; color:var(--text-primary); font-size:0.9rem; cursor:pointer;">
+            <input type="checkbox" id="sec_algorithms" checked /> Algorithm Overview
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; color:var(--text-primary); font-size:0.9rem; cursor:pointer;">
+            <input type="checkbox" id="sec_benchmark"  checked /> Benchmark Results
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; color:var(--text-primary); font-size:0.9rem; cursor:pointer;">
+            <input type="checkbox" id="sec_graphs"     checked /> Performance Graphs
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; color:var(--text-primary); font-size:0.9rem; cursor:pointer;">
+            <input type="checkbox" id="sec_conclusion" checked /> Conclusion & Recommendations
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">🚀 Generate Report</div>
+      <p class="text-muted mb-2" style="font-size:0.85rem;">
+        Compiles benchmark data, graphs, and analysis into a professional PDF report.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:0.75rem;">
+        <button class="btn btn-green w-100" id="generateBtn" onclick="generateReport()">
+          📄 Generate PDF Report
+        </button>
+        <button class="btn btn-blue w-100" id="downloadBtn" onclick="downloadReport()" style="display:none;">
+          ⬇ Download PDF
+        </button>
+        <a href="/api/report/view" target="_blank" class="btn btn-ghost w-100" id="viewBtn" style="display:none;">
+          👁 View in Browser
+        </a>
+      </div>
+      <div id="reportStatus" class="alert alert-info mt-2" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">📊 Report Contents</div>
+      <table class="data-table">
+        <tbody>
+          <tr><td class="text-muted">Algorithms Covered</td><td class="text-green font-mono">8</td></tr>
+          <tr><td class="text-muted">Benchmark Runs</td><td class="text-green font-mono">100 per algo</td></tr>
+          <tr><td class="text-muted">Graphs Included</td><td class="text-green font-mono">8 PNG charts</td></tr>
+          <tr><td class="text-muted">Format</td><td><span class="badge badge-blue">PDF</span></td></tr>
+          <tr><td class="text-muted">Classification</td><td><span class="badge badge-yellow">RESEARCH</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Preview -->
+  <div style="display:flex; flex-direction:column; gap:1rem;">
+
+    <div class="card" style="flex:1;">
+      <div class="flex-center justify-between mb-2">
+        <div class="section-title" style="border:none; margin:0; padding:0;">👁 Report Preview</div>
+        <span id="previewBadge" class="badge badge-yellow">NOT GENERATED</span>
+      </div>
+
+      <div id="previewPlaceholder" style="text-align:center; padding:4rem 2rem; color:var(--text-muted);">
+        <div style="font-size:3rem; margin-bottom:1rem;">📄</div>
+        <div style="font-size:1rem; margin-bottom:0.5rem;">No report generated yet</div>
+        <div style="font-size:0.85rem;">Click Generate PDF Report to create one</div>
+      </div>
+
+      <div id="previewFrame" style="display:none;">
+        <iframe id="pdfFrame"
+          src=""
+          style="width:100%; height:600px; border:none; border-radius:8px; background:#fff;"
+        ></iframe>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function setStatus(msg, type) {
+  const el = document.getElementById("reportStatus");
+  el.style.display = "";
+  el.className = "alert alert-" + type + " mt-2";
+  el.textContent = msg;
+}
+
+function generateReport() {
+  const btn = document.getElementById("generateBtn");
+  btn.disabled = true;
+  btn.textContent = "⏳ Generating...";
+  setStatus("Building report — compiling benchmark data and embedding graphs...", "info");
+
+  fetch("/api/report/generate", { method: "POST" })
+    .then(r => r.json())
+    .then(data => {
+      btn.disabled = false;
+      btn.textContent = "📄 Generate PDF Report";
+      if (data.success) {
+        setStatus("✅ Report generated successfully! " + (data.pages ? data.pages + " pages." : ""), "success");
+        document.getElementById("downloadBtn").style.display = "";
+        document.getElementById("viewBtn").style.display     = "";
+        document.getElementById("previewBadge").className    = "badge badge-green";
+        document.getElementById("previewBadge").textContent  = "READY";
+        document.getElementById("previewPlaceholder").style.display = "none";
+        document.getElementById("previewFrame").style.display       = "";
+        document.getElementById("pdfFrame").src = "/api/report/view?t=" + Date.now();
+      } else {
+        setStatus("Error: " + data.error, "error");
+      }
+    })
+    .catch(e => {
+      btn.disabled = false;
+      btn.textContent = "📄 Generate PDF Report";
+      setStatus("Network error: " + e.message, "error");
+    });
+}
+
+function downloadReport() {
+  window.location.href = "/api/report/download";
+}
+
+// Check if report already exists on load
+window.addEventListener("load", () => {
+  fetch("/api/report/view", { method: "HEAD" })
+    .then(r => {
+      if (r.ok) {
+        document.getElementById("downloadBtn").style.display = "";
+        document.getElementById("viewBtn").style.display     = "";
+        document.getElementById("previewBadge").className    = "badge badge-green";
+        document.getElementById("previewBadge").textContent  = "READY";
+        document.getElementById("previewPlaceholder").style.display = "none";
+        document.getElementById("previewFrame").style.display       = "";
+        document.getElementById("pdfFrame").src = "/api/report/view?t=" + Date.now();
+      }
+    }).catch(() => {});
+});
+</script>
+{% endblock %}

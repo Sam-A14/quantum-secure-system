@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Quantum Secure System{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="/">
+    <span class="shield">🛡️</span>
+    Quantum Secure System
+  </a>
+
+  <ul class="navbar-links">
+    <li><a href="/"          {% if request.path == '/'          %}class="active"{% endif %}>📊 Dashboard</a></li>
+    <li><a href="/demo"      {% if request.path == '/demo'      %}class="active"{% endif %}>🔐 Live Demo</a></li>
+    <li><a href="/benchmark" {% if request.path == '/benchmark' %}class="active"{% endif %}>⚡ Benchmark</a></li>
+    <li><a href="/graphs"    {% if request.path == '/graphs'    %}class="active"{% endif %}>📈 Graphs</a></li>
+    <li><a href="/report"    {% if request.path == '/report'    %}class="active"{% endif %}>📄 Report</a></li>
+  </ul>
+
+  <span class="status-badge">● SYSTEM READY</span>
+</nav>
+
+<main class="main-content">
+  {% block content %}{% endblock %}
+</main>
+
+</body>
+</html>
